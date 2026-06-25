@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dev.bg Job Search</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #181b22;
+    --panel-2: #1f232c;
+    --border: #2a2f3a;
+    --text: #e6e9ef;
+    --muted: #9aa3b2;
+    --accent: #4f8cff;
+    --accent-2: #2b6cff;
+    --danger: #ff5d5d;
+    --ok: #3ecf8e;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 14px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+  header h1 { font-size: 18px; margin: 0; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  .layout { display: grid; grid-template-columns: 320px 1fr; min-height: calc(100vh - 53px); }
+  .sidebar { border-right: 1px solid var(--border); background: var(--panel); padding: 16px; overflow-y: auto; }
+  .main { padding: 20px; overflow-y: auto; }
+  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 12px; }
+  .filter-list { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .filter-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 9px 10px; background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: var(--radius); cursor: pointer;
+  }
+  .filter-item.active { border-color: var(--accent); }
+  .filter-item .name { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .filter-item .id { color: var(--muted); font-size: 12px; }
+  .filter-item .actions { display: flex; gap: 4px; opacity: 0; transition: opacity .12s; }
+  .filter-item:hover .actions { opacity: 1; }
+  button {
+    font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--panel-2); color: var(--text); padding: 7px 12px;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent-2); border-color: var(--accent-2); color: #fff; }
+  button.primary:hover { background: var(--accent); }
+  button.danger { color: var(--danger); }
+  button.danger:hover { border-color: var(--danger); }
+  button.icon { padding: 4px 8px; font-size: 12px; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; margin-bottom: 18px; }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .row.wrap { flex-wrap: wrap; }
+  .grow { flex: 1; }
+  label { color: var(--muted); font-size: 12px; display: block; margin-bottom: 4px; }
+  input, select {
+    font: inherit; background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; width: 100%;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+  .node {
+    border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 10px; margin-top: 8px; background: var(--panel-2);
+  }
+  .node.op-AND { border-left: 3px solid #4f8cff; }
+  .node.op-OR  { border-left: 3px solid #c084fc; }
+  .node.op-NOT { border-left: 3px solid #ff9f43; }
+  .node.op-CONTAINS, .node.op-NOT_CONTAINS,
+  .node.op-EQ, .node.op-GT, .node.op-LT { border-left: 3px solid #3ecf8e; }
+  .node-head { display: flex; gap: 8px; align-items: center; }
+  .node-head select { width: auto; }
+  .children { margin-left: 14px; padding-left: 6px; border-left: 1px dashed var(--border); }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--panel); }
+  tr:hover td { background: var(--panel-2); }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; border: 1px solid var(--border); color: var(--muted); }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .muted { color: var(--muted); }
+  .empty { color: var(--muted); padding: 24px; text-align: center; }
+  .toast {
+    position: fixed; bottom: 20px; right: 20px; z-index: 50;
+    background: var(--panel-2); border: 1px solid var(--border); border-left: 3px solid var(--accent);
+    padding: 12px 16px; border-radius: var(--radius); max-width: 360px; box-shadow: 0 8px 30px rgba(0,0,0,.4);
+  }
+  .toast.err { border-left-color: var(--danger); }
+  .pager { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>dev.bg Job Search</h1>
+  <span class="sub">filters &amp; search over the scraped database</span>
+</header>
+
+<div class="layout">
+  <aside class="sidebar">
+    <h2>Saved filters</h2>
+    <ul class="filter-list" id="filterList"></ul>
+    <button class="primary" id="newFilterBtn" style="width:100%">+ New filter</button>
+  </aside>
+
+  <main class="main">
+    <div class="card" id="editorCard">
+      <h2 id="editorTitle">New filter</h2>
+      <div class="row" style="margin-bottom:12px">
+        <div class="grow">
+          <label for="filterName">Name</label>
+          <input id="filterName" placeholder="e.g. remote-python">
+        </div>
+      </div>
+      <label>Definition</label>
+      <div id="treeRoot"></div>
+      <div class="toolbar">
+        <button class="primary" id="saveBtn">Save filter</button>
+        <button id="cancelBtn">Reset</button>
+        <span class="grow"></span>
+        <button class="danger" id="deleteBtn" style="display:none">Delete</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom:12px">
+        <h2 style="margin:0">Results</h2>
+        <span class="grow"></span>
+        <span class="muted" id="resultMeta"></span>
+      </div>
+      <div id="resultsWrap"><div class="empty">Save a filter, then hit “Search”.</div></div>
+      <div class="pager" id="pager" style="display:none">
+        <button id="prevBtn">‹ Prev</button>
+        <span class="muted" id="pageInfo"></span>
+        <button id="nextBtn">Next ›</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+const API = ""; // same origin
+let COLUMNS = {};        // public name -> sql expr
+let FILTERS = [];        // cached list
+let current = null;      // {id|null, name, definition}
+let search = { id: null, limit: 25, offset: 0, total: 0 };
+
+// ---- helpers ----
+const el = (tag, props = {}, children = []) => {
+  const n = document.createElement(tag);
+  Object.entries(props).forEach(([k, v]) => {
+    if (k === "class") n.className = v;
+    else if (k === "html") n.innerHTML = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else if (v !== null && v !== undefined) n.setAttribute(k, v);
+  });
+  (Array.isArray(children) ? children : [children]).forEach(c => {
+    if (c != null) n.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+  });
+  return n;
+};
+function toast(msg, isErr = false) {
+  const t = el("div", { class: "toast" + (isErr ? " err" : "") }, msg);
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3200);
+}
+async function api(path, opts = {}) {
+  const res = await fetch(API + path, {
+    headers: { "Content-Type": "application/json" }, ...opts,
+  });
+  if (!res.ok) {
+    let detail = res.statusText;
+    try { detail = (await res.json()).detail ?? detail; } catch {}
+    if (Array.isArray(detail)) detail = detail.map(d => d.msg || JSON.stringify(d)).join("; ");
+    throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
+  }
+  return res.status === 204 ? null : res.json();
+}
+
+// ---- filter tree editor ----
+const firstColumn = () => Object.keys(COLUMNS)[0] || "title";
+// Leaf (comparison) ops -> the label shown between column and value.
+const LEAF_OPS = {
+  CONTAINS: "contains", NOT_CONTAINS: "not contains",
+  EQ: "=", GT: ">", LT: "<",
+};
+function newNode(op = "CONTAINS") {
+  if (op in LEAF_OPS) return { op, column: firstColumn(), value: "" };
+  if (op === "NOT") return { op, child: newNode("CONTAINS") };
+  return { op, children: [newNode("CONTAINS")] };
+}
+
+function renderNode(node, onRemove) {
+  const wrap = el("div", { class: "node op-" + node.op });
+
+  const opSel = el("select", { onchange: e => {
+    const next = newNode(e.target.value);
+    Object.keys(node).forEach(k => delete node[k]);
+    Object.assign(node, next);
+    rerenderTree();
+  }});
+  [...Object.keys(LEAF_OPS), "AND", "OR", "NOT"].forEach(o =>
+    opSel.appendChild(el("option", { value: o, selected: o === node.op ? "selected" : null },
+      LEAF_OPS[o] ? `${o} (${LEAF_OPS[o]})` : o)));
+
+  const head = el("div", { class: "node-head" }, [opSel]);
+
+  if (node.op in LEAF_OPS) {
+    const colSel = el("select", { style: "max-width:200px",
+      onchange: e => node.column = e.target.value });
+    Object.keys(COLUMNS).forEach(c =>
+      colSel.appendChild(el("option", { value: c, selected: c === node.column ? "selected" : null }, c)));
+    const valInput = el("input", { placeholder: LEAF_OPS[node.op] + "…", value: node.value ?? "",
+      oninput: e => node.value = e.target.value });
+    head.appendChild(colSel);
+    head.appendChild(el("span", { class: "muted" }, LEAF_OPS[node.op]));
+    head.appendChild(el("div", { class: "grow" }, [valInput]));
+  } else {
+    head.appendChild(el("span", { class: "grow" }));
+  }
+
+  if (onRemove) head.appendChild(el("button", { class: "icon danger", title: "remove", onclick: onRemove }, "✕"));
+  wrap.appendChild(head);
+
+  if (node.op === "AND" || node.op === "OR") {
+    const kids = el("div", { class: "children" });
+    node.children.forEach((child, i) => {
+      kids.appendChild(renderNode(child, node.children.length > 1
+        ? () => { node.children.splice(i, 1); rerenderTree(); } : null));
+    });
+    kids.appendChild(el("button", { class: "icon", style: "margin-top:8px",
+      onclick: () => { node.children.push(newNode("CONTAINS")); rerenderTree(); } }, "+ add condition"));
+    wrap.appendChild(kids);
+  } else if (node.op === "NOT") {
+    const kids = el("div", { class: "children" }, [renderNode(node.child, null)]);
+    wrap.appendChild(kids);
+  }
+  return wrap;
+}
+
+function rerenderTree() {
+  const root = document.getElementById("treeRoot");
+  root.innerHTML = "";
+  root.appendChild(renderNode(current.definition, null));
+}
+
+// ---- filter CRUD ----
+function startNew() {
+  current = { id: null, name: "", definition: newNode("AND") };
+  document.getElementById("filterName").value = "";
+  document.getElementById("editorTitle").textContent = "New filter";
+  document.getElementById("deleteBtn").style.display = "none";
+  rerenderTree();
+  highlightActive();
+}
+
+function loadFilter(f) {
+  current = { id: f.id, name: f.name, definition: structuredClone(f.definition) };
+  document.getElementById("filterName").value = f.name;
+  document.getElementById("editorTitle").textContent = "Edit filter #" + f.id;
+  document.getElementById("deleteBtn").style.display = "";
+  rerenderTree();
+  highlightActive();
+}
+
+async function saveFilter() {
+  const name = document.getElementById("filterName").value.trim();
+  if (!name) return toast("Name is required.", true);
+  const payload = { name, definition: current.definition };
+  try {
+    const saved = current.id
+      ? await api(`/filters/${current.id}`, { method: "PUT", body: JSON.stringify(payload) })
+      : await api(`/filters`, { method: "POST", body: JSON.stringify(payload) });
+    toast(`Saved “${saved.name}” (#${saved.id}).`);
+    await loadFilters();
+    loadFilter(saved);
+    runSearch(saved.id, 0);
+  } catch (e) { toast(e.message, true); }
+}
+
+async function deleteFilter() {
+  if (!current.id) return;
+  if (!confirm(`Delete filter “${current.name}” (#${current.id})?`)) return;
+  try {
+    await api(`/filters/${current.id}`, { method: "DELETE" });
+    toast("Deleted.");
+    if (search.id === current.id) clearResults();
+    await loadFilters();
+    startNew();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function loadFilters() {
+  FILTERS = await api("/filters");
+  const list = document.getElementById("filterList");
+  list.innerHTML = "";
+  if (!FILTERS.length) {
+    list.appendChild(el("li", { class: "empty", style: "padding:8px 0" }, "No filters yet."));
+  }
+  FILTERS.forEach(f => {
+    const item = el("li", { class: "filter-item", "data-id": f.id,
+      onclick: () => loadFilter(f) }, [
+      el("span", { class: "name" }, f.name),
+      el("span", { class: "id" }, "#" + f.id),
+      el("div", { class: "actions" }, [
+        el("button", { class: "icon", title: "Search", onclick: e => { e.stopPropagation(); runSearch(f.id, 0); } }, "🔍"),
+        el("button", { class: "icon danger", title: "Delete", onclick: e => { e.stopPropagation(); loadFilter(f); deleteFilter(); } }, "✕"),
+      ]),
+    ]);
+    list.appendChild(item);
+  });
+  highlightActive();
+}
+
+function highlightActive() {
+  document.querySelectorAll(".filter-item").forEach(n =>
+    n.classList.toggle("active", current && String(current.id) === n.dataset.id));
+}
+
+// ---- search ----
+const RESULT_COLS = ["title", "company", "work_model", "locations", "skills", "posted_date"];
+function clearResults() {
+  search = { id: null, limit: 25, offset: 0, total: 0 };
+  document.getElementById("resultsWrap").innerHTML = '<div class="empty">Save a filter, then hit “Search”.</div>';
+  document.getElementById("resultMeta").textContent = "";
+  document.getElementById("pager").style.display = "none";
+}
+
+async function runSearch(id, offset = 0) {
+  try {
+    const data = await api(`/search/${id}?limit=${search.limit}&offset=${offset}`);
+    search = { id, limit: data.limit, offset: data.offset, total: data.total };
+    renderResults(data.results);
+    const f = FILTERS.find(x => x.id === id);
+    document.getElementById("resultMeta").textContent =
+      `${data.total} match${data.total === 1 ? "" : "es"}` + (f ? ` · “${f.name}”` : "");
+    renderPager();
+  } catch (e) { toast(e.message, true); }
+}
+
+function renderResults(rows) {
+  const wrap = document.getElementById("resultsWrap");
+  wrap.innerHTML = "";
+  if (!rows.length) { wrap.appendChild(el("div", { class: "empty" }, "No jobs match this filter.")); return; }
+  const table = el("table");
+  const thead = el("tr", {}, [...RESULT_COLS.map(c => el("th", {}, c)), el("th", {}, "link")]);
+  table.appendChild(el("thead", {}, [thead]));
+  const tbody = el("tbody");
+  rows.forEach(r => {
+    const tds = RESULT_COLS.map(c => {
+      if (c === "work_model" && r[c]) return el("td", {}, [el("span", { class: "pill" }, r[c])]);
+      return el("td", {}, r[c] != null && r[c] !== "" ? String(r[c]) : el("span", { class: "muted" }, "—"));
+    });
+    tds.push(el("td", {}, r.url ? el("a", { href: r.url, target: "_blank", rel: "noopener" }, "open ↗") : "—"));
+    tbody.appendChild(el("tr", {}, tds));
+  });
+  table.appendChild(tbody);
+  wrap.appendChild(table);
+}
+
+function renderPager() {
+  const pager = document.getElementById("pager");
+  if (search.total <= search.limit) { pager.style.display = "none"; return; }
+  pager.style.display = "flex";
+  const from = search.offset + 1;
+  const to = Math.min(search.offset + search.limit, search.total);
+  document.getElementById("pageInfo").textContent = `${from}–${to} of ${search.total}`;
+  document.getElementById("prevBtn").disabled = search.offset === 0;
+  document.getElementById("nextBtn").disabled = to >= search.total;
+}
+
+// ---- wire up ----
+document.getElementById("newFilterBtn").addEventListener("click", startNew);
+document.getElementById("saveBtn").addEventListener("click", saveFilter);
+document.getElementById("cancelBtn").addEventListener("click", () =>
+  current.id ? loadFilter(FILTERS.find(f => f.id === current.id)) : startNew());
+document.getElementById("deleteBtn").addEventListener("click", deleteFilter);
+document.getElementById("prevBtn").addEventListener("click", () =>
+  runSearch(search.id, Math.max(0, search.offset - search.limit)));
+document.getElementById("nextBtn").addEventListener("click", () =>
+  runSearch(search.id, search.offset + search.limit));
+
+(async function init() {
+  try {
+    COLUMNS = await api("/columns");
+    await loadFilters();
+    startNew();
+  } catch (e) {
+    toast("Failed to reach API: " + e.message, true);
+  }
+})();
+</script>
+</body>
+</html>
